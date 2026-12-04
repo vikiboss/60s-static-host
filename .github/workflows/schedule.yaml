@@ -4,14 +4,14 @@ on:
   workflow_dispatch:
     inputs:
       date:
-        description: "Optional date (YYYY-MM-DD)"
+        description: 'Optional date (YYYY-MM-DD)'
         required: false
         type: string
       url:
-        description: "Optional data URL"
+        description: 'Optional data URL'
         required: false
         type: string
-  
+
   # schedule:
   #   # 北京时间 01:30-09:30 每小时运行一次 (UTC 17:30-01:30)
   #   - cron: "30 17-23,0-1 * * *"
@@ -57,7 +57,7 @@ jobs:
             echo "Using today's date (Shanghai timezone): $TARGET_DATE"
           fi
           echo "date=$TARGET_DATE" >> $GITHUB_OUTPUT
-      
+
       - name: Determine target URL
         id: url
         run: |
@@ -95,7 +95,7 @@ jobs:
         if: steps.check-data.outputs.exists == 'false'
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version-file: ".bun-version"
+          bun-version-file: '.bun-version'
 
       - name: Cache Bun dependencies
         if: steps.check-data.outputs.exists == 'false'
@@ -116,7 +116,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .chromium
-          key: chromium-1181205-v2
+          key: chromium-1762557
 
       - name: Download Chromium
         if: steps.check-data.outputs.exists == 'false' && steps.cache-chromium.outputs.cache-hit != 'true'
@@ -126,7 +126,7 @@ jobs:
 
           # 下载并重试最多 3 次
           for i in {1..3}; do
-            if curl -fsSL https://storage.googleapis.com/chromium-browser-snapshots/Linux_x64/1181205/chrome-linux.zip -o chrome-linux.zip; then
+            if curl -fsSL https://storage.googleapis.com/chromium-browser-snapshots/Linux_x64/1762557/chrome-linux.zip -o chrome-linux.zip; then
               echo "✅ Download completed"
               break
             else

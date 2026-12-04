@@ -1,10 +1,10 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { log } from '../utils'
-import { Suspense } from 'react'
-import { IS_IN_CI, PROJECT_ROOT } from '../constants'
 import puppeteer, { Browser } from 'puppeteer-core'
+import { Suspense } from 'react'
 import { renderToReadableStream } from 'react-dom/server'
+import { IS_IN_CI, PROJECT_ROOT } from '../constants'
+import { log } from '../utils'
 
 // 字体配置
 const FONTS = [{ name: 'DouyinSansBold', file: 'DouyinSansBold.otf' }]
@@ -68,8 +68,8 @@ class RenderService {
     log('Renderer destroyed')
   }
 
-  async render(children: React.ReactElement): Promise<Buffer> {
-    const domString = await this.renderReactToString(children)
+  async render<T extends object>(Children: React.FC<T>, props: NoInfer<T>): Promise<Buffer> {
+    const domString = await this.renderReactToString(<Children {...props} />)
     const html = await this.wrapHtmlAndUnocss(domString)
     return await this.screenshot(html)
   }

@@ -64,7 +64,7 @@ export function isValidDateFormat(dateString: string): boolean {
 export function formatSavedData(data: SavedData): SavedData {
   const formatted = {
     ...data,
-    news: data.news.map(newsItem => pangu.spacingText(newsItem)),
+    news: data.news.map(newsItem => pangu.spaceText(newsItem)),
   }
 
   /**

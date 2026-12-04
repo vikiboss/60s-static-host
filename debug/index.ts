@@ -1,8 +1,8 @@
-import { formatSavedData, localeDate, localeTime } from '../src/utils'
 import { parsePostViaLLM } from '../src/services/parser'
 import type { SavedData } from '../src/services/storage'
+import { formatSavedData, localeDate, localeTime } from '../src/utils'
 
-const url = 'https://mp.weixin.qq.com/s?__biz=MzkyNDE4NDQ0Nw==&mid=2247498972&idx=1&sn=419f4b6a58665dd18dea556cb121bfbd&chksm=c0ba4b2863c90431bc47b725e6e50ab4c23389d90ae13d60a1b51ab7e35ff2ffefd88f107ec3#rd'
+const url = 'https://mp.weixin.qq.com/s/B5OZwPn2kuOEga2d3d35dQ'
 
 const parsed = await parsePostViaLLM(url)
 
