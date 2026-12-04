@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import { use } from 'react'
-import { renderer } from '../src/services/renderer'
 import { NewsCard } from '../src/components/news'
+import { renderer } from '../src/services/renderer'
 
 const Card = (props: { data: string[]; image: string }) => {
   const fetchedData = use(fetchData())
@@ -28,7 +28,7 @@ async function renderReactComponent() {
   await renderer.prepare()
 
   const data = await fetchData()
-  const buffer = await renderer.render(<NewsCard data={data} />)
+  const buffer = await renderer.render(NewsCard, { data })
   // const buffer = await renderer.render(<Card data={data} image={data.image} />)
 
   fs.writeFileSync('test/screenshot.png', buffer)

@@ -1,5 +1,5 @@
-import fs from 'node:fs/promises'
 import fsSync from 'node:fs'
+import fs from 'node:fs/promises'
 import path from 'node:path'
 import sharp from 'sharp'
 import { PATHS } from '../constants'
@@ -97,6 +97,7 @@ export async function writeJsonFile<T>(filePath: string, data: T): Promise<void>
 }
 
 export interface ParsedArticle {
+  url: string
   news: string[]
   tip: string
   cover: string

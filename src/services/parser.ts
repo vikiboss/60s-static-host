@@ -1,12 +1,12 @@
 import { load } from 'cheerio'
-import { debug } from '../utils'
 import { USER_AGENT } from '../constants'
+import { debug } from '../utils'
 
 import type { ParsedArticle } from './storage'
 
 // ── 常量 ────────────────────────────────────────────────────────────────────
 
-const EMPTY_RESULT: ParsedArticle = { news: [], cover: '', tip: '' }
+const EMPTY_RESULT: ParsedArticle = { news: [], cover: '', tip: '', url: '' }
 
 const GEMINI_MODEL = 'gemini-3.6-flash'
 
@@ -145,7 +145,7 @@ async function fetchGemini(apiKey: string, html: string): Promise<GeminiResponse
 }
 
 /** 解析 LLM 返回的 JSON */
-function parseGeminiResponse(response: GeminiResponse): ParsedArticle {
+function parseGeminiResponse(response: GeminiResponse, url: string): ParsedArticle {
   try {
     const text = response?.candidates?.[0]?.content?.parts?.[0]?.text || '{}'
     const data = JSON.parse(text)
@@ -156,6 +156,7 @@ function parseGeminiResponse(response: GeminiResponse): ParsedArticle {
     }
 
     return {
+      url,
       news: data.news || [],
       cover: data.cover || '',
       tip: data.tip || '',
@@ -182,6 +183,17 @@ export async function parsePostViaLLM(url: string): Promise<ParsedArticle> {
     .then(r => r.text())
     .catch(() => fetch(url).then(r => r.text()))
 
+  function getRealURL() {
+    const biz = html.match(/biz: "(?<biz>[^"]+)"/)?.groups?.biz ?? ''
+    const mid = html.match(/mid: "(?<mid>[^"]+)"/)?.groups?.mid ?? ''
+    const idx = html.match(/idx: "(?<idx>[^"]+)"/)?.groups?.idx ?? ''
+    const sn = html.match(/sn: "(?<sn>[^"]+)"/)?.groups?.sn ?? ''
+
+    return biz && mid
+      ? `http://mp.weixin.qq.com/s?__biz=${biz}&mid=${mid}&idx=${idx}&sn=${sn}`
+      : url
+  }
+
   const mainHtml = load(html)('#page-content').html() || ''
   if (!mainHtml) {
     console.error('No main HTML content found in the article.')
@@ -207,5 +219,5 @@ export async function parsePostViaLLM(url: string): Promise<ParsedArticle> {
   )
   debug('LLM response', response)
 
-  return parseGeminiResponse(response)
+  return parseGeminiResponse(response, getRealURL())
 }
