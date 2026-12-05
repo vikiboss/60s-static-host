@@ -29,7 +29,7 @@ async function saveImage(data: SavedData): Promise<void> {
   await storage.saveImage(data.date, buffer)
 }
 
-async function updateWithDataUrl(url: string) {
+async function updateWithDataUrl(link: string) {
   const date = localeDate()
 
   if (storage.hasData(date) && storage.hasImage(date)) {
@@ -52,11 +52,11 @@ async function updateWithDataUrl(url: string) {
     process.exit(0)
   }
 
-  const parsed = await parsePostViaLLM(url).catch(async error => {
+  const parsed = await parsePostViaLLM(link).catch(async error => {
     console.warn(`LLM parser failed, retrying... error:`, error)
 
     try {
-      return await parsePostViaLLM(url)
+      return await parsePostViaLLM(link)
     } catch (error) {
       console.warn(`LLM parser retry failed. error:`, error)
       return null
@@ -64,12 +64,12 @@ async function updateWithDataUrl(url: string) {
   })
 
   if (!parsed) {
-    console.warn(`Parse failed, link: ${url}`)
+    console.warn(`Parse failed, link: ${link}`)
     process.exit(1)
   }
 
   if (!parsed.news.length) {
-    console.warn(`No news found for link: ${url}`)
+    console.warn(`No news found for link: ${link}`)
     process.exit(1)
   }
 
@@ -78,11 +78,10 @@ async function updateWithDataUrl(url: string) {
   const now = new Date()
 
   const data: SavedData = {
-    date: date,
     ...parsed,
+    link: parsed.link || link,
+    date,
     image: `https://cdn.jsdmirror.com/gh/vikiboss/60s-static-host@main/static/images/${date}.png`,
-    cover: parsed.cover,
-    link: url,
     created: localeTime(now),
     created_at: now.getTime(),
     updated: localeTime(now),
