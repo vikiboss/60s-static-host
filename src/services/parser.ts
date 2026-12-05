@@ -6,7 +6,7 @@ import type { ParsedArticle } from './storage'
 
 // ── 常量 ────────────────────────────────────────────────────────────────────
 
-const EMPTY_RESULT: ParsedArticle = { news: [], cover: '', tip: '', url: '' }
+const EMPTY_RESULT: ParsedArticle = { news: [], cover: '', tip: '', link: '' }
 
 const GEMINI_MODEL = 'gemini-3.6-flash'
 
@@ -145,7 +145,7 @@ async function fetchGemini(apiKey: string, html: string): Promise<GeminiResponse
 }
 
 /** 解析 LLM 返回的 JSON */
-function parseGeminiResponse(response: GeminiResponse, url: string): ParsedArticle {
+function parseGeminiResponse(response: GeminiResponse, link: string): ParsedArticle {
   try {
     const text = response?.candidates?.[0]?.content?.parts?.[0]?.text || '{}'
     const data = JSON.parse(text)
@@ -156,7 +156,7 @@ function parseGeminiResponse(response: GeminiResponse, url: string): ParsedArtic
     }
 
     return {
-      url,
+      link,
       news: data.news || [],
       cover: data.cover || '',
       tip: data.tip || '',
@@ -169,8 +169,8 @@ function parseGeminiResponse(response: GeminiResponse, url: string): ParsedArtic
 
 // ── 主函数 ────────────────────────────────────────────────────────────────────
 
-export async function parsePostViaLLM(url: string): Promise<ParsedArticle> {
-  debug('url', url)
+export async function parsePostViaLLM(link: string): Promise<ParsedArticle> {
+  debug('link', link)
 
   const apiKey = process.env.GEMINI_API_KEY
   if (!apiKey) {
@@ -179,11 +179,11 @@ export async function parsePostViaLLM(url: string): Promise<ParsedArticle> {
   }
 
   // 获取文章 HTML
-  const html = await fetch(url, { headers: { 'User-Agent': USER_AGENT } })
+  const html = await fetch(link, { headers: { 'User-Agent': USER_AGENT } })
     .then(r => r.text())
-    .catch(() => fetch(url).then(r => r.text()))
+    .catch(() => fetch(link).then(r => r.text()))
 
-  function getRealURL() {
+  function getRealLink() {
     const biz = html.match(/biz: "(?<biz>[^"]+)"/)?.groups?.biz ?? ''
     const mid = html.match(/mid: "(?<mid>[^"]+)"/)?.groups?.mid ?? ''
     const idx = html.match(/idx: "(?<idx>[^"]+)"/)?.groups?.idx ?? ''
@@ -191,12 +191,12 @@ export async function parsePostViaLLM(url: string): Promise<ParsedArticle> {
 
     return biz && mid
       ? `http://mp.weixin.qq.com/s?__biz=${biz}&mid=${mid}&idx=${idx}&sn=${sn}`
-      : url
+      : link
   }
 
   const mainHtml = load(html)('#page-content').html() || ''
   if (!mainHtml) {
-    console.error('No main HTML content found in the article.')
+    console.error('No `#page-content` HTML content found in the article.')
     return EMPTY_RESULT
   }
 
@@ -219,5 +219,5 @@ export async function parsePostViaLLM(url: string): Promise<ParsedArticle> {
   )
   debug('LLM response', response)
 
-  return parseGeminiResponse(response, getRealURL())
+  return parseGeminiResponse(response, getRealLink())
 }

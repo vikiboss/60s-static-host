@@ -97,7 +97,7 @@ export async function writeJsonFile<T>(filePath: string, data: T): Promise<void>
 }
 
 export interface ParsedArticle {
-  url: string
+  link: string
   news: string[]
   tip: string
   cover: string
