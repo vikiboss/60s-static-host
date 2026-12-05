@@ -2,7 +2,7 @@ import { parsePostViaLLM } from '../src/services/parser'
 import type { SavedData } from '../src/services/storage'
 import { formatSavedData, localeDate, localeTime } from '../src/utils'
 
-const url = 'https://mp.weixin.qq.com/s/B5OZwPn2kuOEga2d3d35dQ'
+const url = 'https://mp.weixin.qq.com/s/ofUd48fkC9AZC--0LWXfpA'
 
 const parsed = await parsePostViaLLM(url)
 

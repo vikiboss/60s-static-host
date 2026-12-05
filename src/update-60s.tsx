@@ -24,7 +24,7 @@ export async function update60s(): Promise<void> {
 
 async function saveImage(data: SavedData): Promise<void> {
   await renderer.prepare()
-  const buffer = await renderer.render(NewsCard, { data: formatSavedData(data) })
+  const buffer = await renderer.render(<NewsCard data={formatSavedData(data)} />)
   await renderer.destroy()
   await storage.saveImage(data.date, buffer)
 }

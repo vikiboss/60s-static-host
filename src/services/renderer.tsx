@@ -68,8 +68,8 @@ class RenderService {
     log('Renderer destroyed')
   }
 
-  async render<T extends object>(Children: React.FC<T>, props: NoInfer<T>): Promise<Buffer> {
-    const domString = await this.renderReactToString(<Children {...props} />)
+  async render(node: React.ReactNode): Promise<Buffer> {
+    const domString = await this.renderReactToString(node)
     const html = await this.wrapHtmlAndUnocss(domString)
     return await this.screenshot(html)
   }
@@ -116,10 +116,11 @@ class RenderService {
     return Buffer.from(screenshot)
   }
 
-  async renderReactToString(children: React.ReactElement): Promise<string> {
+  async renderReactToString(node: React.ReactNode): Promise<string> {
     log('Render React to string...')
-    const element = <Suspense fallback={<div>Loading...</div>}>{children}</Suspense>
-    const stream = await renderToReadableStream(element)
+    const stream = await renderToReadableStream(
+      <Suspense fallback={<div>Loading...</div>}>{node}</Suspense>,
+    )
     await stream.allReady
     return new Response(stream).text()
   }
