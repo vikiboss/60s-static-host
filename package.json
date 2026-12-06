@@ -3,7 +3,7 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "update": "bun ./src/update-60s.ts",
+    "update": "bun ./src/update-60s.tsx",
     "debug": "bun ./debug/index.ts"
   },
   "author": "Viki <hi@viki.moe> (https://github.com/vikiboss)",
