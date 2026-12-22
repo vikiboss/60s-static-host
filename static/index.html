@@ -217,20 +217,6 @@
                 <div class="bg-amber-50/50 rounded-lg p-4 border border-amber-200/60">
                   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <code class="text-xs md:text-sm text-amber-800 break-all font-mono">
-                      https://60s-static.viki.moe/60s/[date].json
-                    </code>
-                    <button
-                      onclick="copyEndpoint('https://60s-static.viki.moe/60s/', '.json')"
-                      class="px-4 py-2 bg-amber-600 text-white rounded text-sm hover:bg-amber-700 active:scale-95 transition-all whitespace-nowrap"
-                    >
-                      复制
-                    </button>
-                  </div>
-                </div>
-
-                <div class="bg-amber-50/50 rounded-lg p-4 border border-amber-200/60">
-                  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <code class="text-xs md:text-sm text-amber-800 break-all font-mono">
                       https://cdn.jsdelivr.net/gh/vikiboss/60s-static-host@main/static/60s/[date].json
                     </code>
                     <button
@@ -262,20 +248,6 @@
             <div>
               <h3 class="text-sm font-semibold text-stone-700 mb-3">PNG 图片:</h3>
               <div class="space-y-3">
-                <div class="bg-amber-50/50 rounded-lg p-4 border border-amber-200/60">
-                  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <code class="text-xs md:text-sm text-amber-800 break-all font-mono">
-                      https://60s-static.viki.moe/images/[date].png
-                    </code>
-                    <button
-                      onclick="copyEndpoint('https://60s-static.viki.moe/images/', '.png')"
-                      class="px-4 py-2 bg-amber-600 text-white rounded text-sm hover:bg-amber-700 active:scale-95 transition-all whitespace-nowrap"
-                    >
-                      复制
-                    </button>
-                  </div>
-                </div>
-
                 <div class="bg-amber-50/50 rounded-lg p-4 border border-amber-200/60">
                   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <code class="text-xs md:text-sm text-amber-800 break-all font-mono">
@@ -443,7 +415,7 @@
           MIT License
         </p>
 
-        <p class="text-xs text-stone-500 tracking-wider">自动更新于每日 00:00-10:00（UTC+8）</p>
+        <p class="text-xs text-stone-500 tracking-wider">按需手动更新</p>
 
         <div class="flex items-center justify-center gap-2 mt-3">
           <div
@@ -474,8 +446,8 @@
         // 验证日期参数格式
         let initialDate = todayStr
         if (dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam)) {
-          const paramDate = new Date(dateParam)
-          const todayDate = new Date(todayStr)
+          const paramDate = new Date(`${dateParam}T00:00:00`)
+          const todayDate = new Date(`${todayStr}T00:00:00`)
 
           // 确保日期参数不晚于今天
           if (paramDate <= todayDate && !isNaN(paramDate.getTime())) {
@@ -487,8 +459,7 @@
         dateInput.value = initialDate
 
         // 显示顶部日期
-        const displayDate = new Date(initialDate)
-        updateHeaderDate(displayDate)
+        updateHeaderDate(new Date(`${initialDate}T00:00:00`))
 
         // 更新按钮状态
         updateButtonStates()
@@ -498,7 +469,7 @@
       }
 
       function formatDate(date) {
-        const d = new Date();
+        const d = date instanceof Date ? date : new Date(`${date}T00:00:00`);
         const year = d.getFullYear();
         const month = String(d.getMonth() + 1).padStart(2, '0');
         const day = String(d.getDate()).padStart(2, '0');
@@ -543,9 +514,11 @@
       // 调整日期 (days: 正数向后, 负数向前)
       function adjustDate(days) {
         const dateInput = document.getElementById('dateInput')
-        const currentDate = new Date(dateInput.value || new Date())
+        const currentDate = new Date(`${dateInput.value || formatDate(new Date())}T00:00:00`)
         currentDate.setDate(currentDate.getDate() + days)
-        dateInput.value = formatDate(currentDate)
+        const nextDate = formatDate(currentDate)
+        if (nextDate > formatDate(new Date())) return
+        dateInput.value = nextDate
         updateButtonStates()
         loadData()
       }
@@ -557,6 +530,8 @@
           return
         }
 
+        updateHeaderDate(new Date(`${date}T00:00:00`))
+
         // 更新 URL 参数,方便分享
         const newUrl = new URL(window.location)
         newUrl.searchParams.set('date', date)
@@ -566,8 +541,8 @@
         container.innerHTML = '<div class="text-center py-12 text-stone-500">加载中...</div>'
 
         try {
-          const jsonUrl = `https://60s-static.viki.moe/60s/${date}.json`
-          const imageUrl = `https://60s-static.viki.moe/images/${date}.png`
+          const jsonUrl = `https://cdn.jsdelivr.net/gh/vikiboss/60s-static-host@main/static/60s/${date}.json`
+          const imageUrl = `https://cdn.jsdelivr.net/gh/vikiboss/60s-static-host@main/static/images/${date}.png`
 
           const response = await fetch(jsonUrl)
           if (!response.ok) throw new Error('数据加载失败')

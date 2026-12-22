@@ -1,0 +1,78 @@
+name: update
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: 'Article URL to parse'
+        required: true
+        type: string
+      date:
+        description: 'Optional date (YYYY-MM-DD), defaults to today'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    env:
+      TZ: Asia/Shanghai
+      DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: '.bun-version'
+
+      - name: Cache Chromium
+        id: cache-chromium
+        uses: actions/cache@v4
+        with:
+          path: .chromium
+          key: chromium-1762557
+
+      - name: Install Chromium
+        if: steps.cache-chromium.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p .chromium
+          curl -fsSL --retry 3 https://storage.googleapis.com/chromium-browser-snapshots/Linux_x64/1762557/chrome-linux.zip -o chrome-linux.zip
+          unzip -qo chrome-linux.zip -d .chromium
+          rm chrome-linux.zip
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Update data
+        env:
+          INPUT_URL: ${{ github.event.inputs.url }}
+          INPUT_DATE: ${{ github.event.inputs.date }}
+        run: |
+          DATE="${INPUT_DATE:-$(date '+%Y-%m-%d')}"
+          echo "TARGET_DATE=$DATE" >> "$GITHUB_ENV"
+          bun run update --url="$INPUT_URL" --date="$DATE"
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          git add static
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+            exit 0
+          fi
+
+          git commit -m "chore: update $TARGET_DATE data"
+          git push

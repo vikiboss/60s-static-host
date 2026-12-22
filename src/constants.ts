@@ -11,3 +11,6 @@ export const PATHS = {
   STATIC_60S: path.resolve(PROJECT_ROOT, 'static/60s'),
   STATIC_IMAGES: path.resolve(PROJECT_ROOT, 'static/images'),
 }
+
+export const IMAGE_CDN_BASE =
+  'https://cdn.jsdmirror.com/gh/vikiboss/60s-static-host@main/static/images'

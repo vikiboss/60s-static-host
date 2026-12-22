@@ -1,29 +1,16 @@
+import { createDeepSeek } from '@ai-sdk/deepseek'
+import { generateText, Output } from 'ai'
 import { load } from 'cheerio'
+import { z } from 'zod'
 import { USER_AGENT } from '../constants'
-import { debug } from '../utils'
+import { log } from '../utils'
 
 import type { ParsedArticle } from './storage'
 
-// ── 常量 ────────────────────────────────────────────────────────────────────
-
-const EMPTY_RESULT: ParsedArticle = { news: [], cover: '', tip: '', link: '' }
-
-const GEMINI_MODEL = 'gemini-3.6-flash'
-
-const GEMINI_ENDPOINTS = {
-  thirdParty: (key: string) =>
-    `https://gemini.viki.moe/v1beta/models/${GEMINI_MODEL}:generateContent?key=${key}`,
-  official: (key: string) =>
-    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${key}`,
-}
-
-// 重试延迟序列（毫秒）：3s → 10s → 30s → 60s
-const RETRY_DELAYS = [3_000, 10_000, 30_000, 60_000]
-
-// ── Prompt & Schema ─────────────────────────────────────────────────────────
+const DEEPSEEK_MODEL = 'deepseek-flash'
 
 const SYSTEM_PROMPT = `
-# 你是一个 HTML 结构解析工具，能够熟练、完美的完成 HTML 内容解析和文本优化目标。接下来你需要解析一个微信公众号文章的 HTML，并按照要求通过指定的格式返回指定的内容。
+# 你是一个 HTML 结构解析工具，能够熟练、完美的完成 HTML 内容解析和文本优化目标。接下来你需要解析一个微信公众号文章的 HTML，并按照要求通过指定的 JSON 格式返回指定的内容。
 
 ## 返回 JSON 字段说明
 
@@ -58,166 +45,50 @@ const SYSTEM_PROMPT = `
 }
 `
 
-const GENERATION_CONFIG = {
-  responseMimeType: 'application/json',
-  responseSchema: {
-    type: 'object',
-    properties: {
-      news: { type: 'array', items: { type: 'string' } },
-      cover: { type: 'string' },
-      image: { type: 'string' },
-      tip: { type: 'string' },
-    },
-    propertyOrdering: ['news', 'cover', 'image', 'tip'],
-    required: ['news', 'cover', 'image', 'tip'],
-  },
-}
-
-// ── 工具函数 ──────────────────────────────────────────────────────────────────
-
-interface GeminiResponse {
-  candidates?: { content: { parts: { text: string }[] } }[]
-}
-
-/** 带延迟序列的重试，每次失败后按 delays 顺序等待 */
-async function retry<T>(fn: () => Promise<T>, delays: number[]): Promise<T> {
-  try {
-    return await fn()
-  } catch (error) {
-    if (delays.length === 0) throw error
-    console.warn('请求失败，重试中...', error)
-    const [wait = 1_000, ...rest] = delays
-    console.warn(`请求失败，${wait / 1000}s 后重试（剩余 ${rest.length + 1} 次）`, error)
-    await new Promise(resolve => setTimeout(resolve, wait))
-    return retry(fn, rest)
-  }
-}
-
-/** 构建 Gemini 请求体 */
-function buildRequestBody(html: string) {
-  return {
-    system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
-    contents: [{ role: 'user', parts: [{ text: html }] }],
-    generationConfig: GENERATION_CONFIG,
-  }
-}
-
-/** 依次请求第三方、官方 API，任一成功即返回 */
-async function fetchGemini(apiKey: string, html: string): Promise<GeminiResponse> {
-  const body = buildRequestBody(html)
-
-  const options: RequestInit = {
-    method: 'POST',
-    headers: { 'x-goog-api-key': apiKey, 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-  }
-
-  const endpoints = [
-    { name: 'official', url: GEMINI_ENDPOINTS.official(apiKey) },
-    { name: 'third-party', url: GEMINI_ENDPOINTS.thirdParty(apiKey) },
-  ]
-
-  for (const { name, url } of endpoints) {
-    try {
-      console.log(`请求 ${name} API: ${url}`)
-      const res = await retry(
-        () =>
-          fetch(url, options)
-            .then(r => r.json() as Promise<GeminiResponse>)
-            .then(r => {
-              if (!r?.candidates) {
-                debug(`${name} API 返回无 candidates`, r)
-                throw new Error(`${name} API 返回无 candidates`)
-              } else {
-                debug(`${name} API 返回正常`, r.candidates)
-                return r
-              }
-            }),
-        RETRY_DELAYS,
-      )
-      return res
-    } catch (error) {
-      console.warn(`${name} API 请求失败:`, error)
-    }
-  }
-
-  return null as unknown as GeminiResponse
-}
-
-/** 解析 LLM 返回的 JSON */
-function parseGeminiResponse(response: GeminiResponse, link: string): ParsedArticle {
-  try {
-    const text = response?.candidates?.[0]?.content?.parts?.[0]?.text || '{}'
-    const data = JSON.parse(text)
-
-    if (!('news' in data) || !('cover' in data) || !('image' in data) || !('tip' in data)) {
-      console.error('Invalid Gemini response format:', data)
-      return EMPTY_RESULT
-    }
-
-    return {
-      link,
-      news: data.news || [],
-      cover: data.cover || '',
-      tip: data.tip || '',
-    }
-  } catch {
-    console.error('Failed to parse Gemini response:', response?.candidates?.[0]?.content?.parts)
-    return EMPTY_RESULT
-  }
-}
-
-// ── 主函数 ────────────────────────────────────────────────────────────────────
+const RESULT_SCHEMA = z.object({
+  news: z.array(z.string()),
+  cover: z.string(),
+  tip: z.string(),
+})
 
 export async function parsePostViaLLM(link: string): Promise<ParsedArticle> {
-  debug('link', link)
+  const apiKey = process.env.DEEPSEEK_API_KEY
+  if (!apiKey) throw new Error('未配置 DEEPSEEK_API_KEY')
 
-  const apiKey = process.env.GEMINI_API_KEY
-  if (!apiKey) {
-    console.error("No Gemini API key provided, can't use LLM to parse article.")
-    return EMPTY_RESULT
-  }
-
-  // 获取文章 HTML
   const html = await fetch(link, { headers: { 'User-Agent': USER_AGENT } })
-    .then(r => r.text())
-    .catch(() => fetch(link).then(r => r.text()))
+    .then((r) => r.text())
+    .catch(() => fetch(link).then((r) => r.text()))
 
-  function getRealLink() {
-    const biz = html.match(/biz: "(?<biz>[^"]+)"/)?.groups?.biz ?? ''
-    const mid = html.match(/mid: "(?<mid>[^"]+)"/)?.groups?.mid ?? ''
-    const idx = html.match(/idx: "(?<idx>[^"]+)"/)?.groups?.idx ?? ''
-    const sn = html.match(/sn: "(?<sn>[^"]+)"/)?.groups?.sn ?? ''
+  const mainHtml = load(html)('#page-content').html()
+  if (!mainHtml) throw new Error('未找到文章正文 #page-content')
 
-    return biz && mid
-      ? `http://mp.weixin.qq.com/s?__biz=${biz}&mid=${mid}&idx=${idx}&sn=${sn}`
-      : link
-  }
+  const startedAt = performance.now()
+  const deepseek = createDeepSeek({ apiKey })
 
-  const mainHtml = load(html)('#page-content').html() || ''
-  if (!mainHtml) {
-    console.error('No `#page-content` HTML content found in the article.')
-    return EMPTY_RESULT
-  }
+  const { output } = await generateText({
+    model: deepseek(DEEPSEEK_MODEL),
+    system: SYSTEM_PROMPT,
+    prompt: mainHtml,
+    output: Output.object({ schema: RESULT_SCHEMA }),
+    maxRetries: 3,
+    // DeepSeek 不支持原生 JSON schema，AI SDK 会把 schema 注入 system prompt 走兼容模式，该 warning 可忽略
+    onWarning: () => {},
+    providerOptions: {
+      deepseek: { thinking: { type: 'disabled' } },
+    },
+  })
 
-  debug('main html length', mainHtml.length)
-  debug('model', GEMINI_MODEL)
+  log(`LLM parsed in ${Math.round(performance.now() - startedAt)}ms`)
 
-  const timeStart = performance.now()
+  return { link: getRealLink(html, link), ...output }
+}
 
-  // 调用 Gemini API
-  const response = await fetchGemini(apiKey, mainHtml)
+function getRealLink(html: string, fallback: string): string {
+  const field = (name: string) => html.match(new RegExp(`${name}: "([^"]+)"`))?.[1] ?? ''
+  const biz = field('biz')
+  const mid = field('mid')
 
-  if (!response) {
-    console.error('No response from Gemini API.')
-    return EMPTY_RESULT
-  }
-
-  debug(
-    'LLM request cost (ms)',
-    (Math.round((performance.now() - timeStart) * 1000) / 1000).toLocaleString('zh-CN'),
-  )
-  debug('LLM response', response)
-
-  return parseGeminiResponse(response, getRealLink())
+  return biz && mid
+    ? `http://mp.weixin.qq.com/s?__biz=${biz}&mid=${mid}&idx=${field('idx')}&sn=${field('sn')}`
+    : fallback
 }

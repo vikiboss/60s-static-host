@@ -1,10 +1,8 @@
 # 60s 每日新闻 API
 
-![Update Status](https://github.com/vikiboss/60s-static-host/workflows/schedule/badge.svg)
+![Update Status](https://github.com/vikiboss/60s-static-host/workflows/update/badge.svg)
 
-自动化每日新闻聚合服务，通过多个 CDN 提供 JSON 数据和图片访问。
-
-**🔗 项目主页**: https://60s-static.viki.moe
+每日新闻聚合服务，通过公共 CDN 提供 JSON 数据和图片访问。
 
 ## 快速开始
 
@@ -14,14 +12,12 @@
 
 **JSON 数据:**
 ```
-https://60s-static.viki.moe/60s/[date].json
 https://cdn.jsdelivr.net/gh/vikiboss/60s-static-host@main/static/60s/[date].json
 https://cdn.jsdmirror.com/gh/vikiboss/60s-static-host@main/static/60s/[date].json
 ```
 
 **PNG 图片:**
 ```
-https://60s-static.viki.moe/images/[date].png
 https://cdn.jsdelivr.net/gh/vikiboss/60s-static-host@main/static/images/[date].png
 https://cdn.jsdmirror.com/gh/vikiboss/60s-static-host@main/static/images/[date].png
 ```
@@ -30,7 +26,7 @@ https://cdn.jsdmirror.com/gh/vikiboss/60s-static-host@main/static/images/[date].
 
 ```bash
 # 获取 2025-10-24 的新闻数据
-curl https://60s-static.viki.moe/60s/2025-10-24.json
+curl https://cdn.jsdelivr.net/gh/vikiboss/60s-static-host@main/static/60s/2025-10-24.json
 
 # 获取对应的图片
 curl https://cdn.jsdmirror.com/gh/vikiboss/60s-static-host@main/static/images/2025-10-24.png
@@ -72,9 +68,19 @@ curl https://cdn.jsdmirror.com/gh/vikiboss/60s-static-host@main/static/images/20
 | `updated` | string | 更新时间 (可读格式) |
 | `updated_at` | number | 更新时间戳 (毫秒) |
 
-## 更新时间
+## 更新方式
 
-数据每日自动更新，时间窗口: **00:00 - 10:00 (UTC+8)**
+手动触发更新，需提供文章 URL，可选指定日期（默认为当日）：
+
+```bash
+# 使用当日日期
+bun run update --url="https://mp.weixin.qq.com/s/xxxxx"
+
+# 指定日期
+bun run update --url="https://mp.weixin.qq.com/s/xxxxx" --date="2025-10-24"
+```
+
+也可在 GitHub Actions 中手动触发 `update` 工作流，填写 `url` 及可选的 `date` 输入。
 
 ## License
 
