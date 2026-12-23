@@ -93,7 +93,20 @@ function getRealLink(html: string, fallback: string): string {
   const idx = field('idx')
   const sn = field('sn')
 
-  return biz && mid && idx && sn
-    ? `https://mp.weixin.qq.com/s?__biz=${biz}&mid=${mid}&idx=${idx}&sn=${sn}`
-    : fallback
+  if (!biz || !mid || !idx || !sn) return fallback
+
+  try {
+    const url = new URL(`https://mp.weixin.qq.com/s?__biz=${biz}&mid=${mid}&idx=${idx}&sn=${sn}`)
+    const valid =
+      url.protocol === 'https:' &&
+      url.hostname === 'mp.weixin.qq.com' &&
+      /^[A-Za-z0-9+/=]+$/.test(biz) &&
+      /^\d+$/.test(mid) &&
+      /^\d+$/.test(idx) &&
+      /^[0-9a-f]+$/i.test(sn)
+
+    return valid ? url.href : fallback
+  } catch {
+    return fallback
+  }
 }
