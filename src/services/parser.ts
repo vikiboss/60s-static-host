@@ -84,11 +84,16 @@ export async function parsePostViaLLM(link: string): Promise<ParsedArticle> {
 }
 
 function getRealLink(html: string, fallback: string): string {
-  const field = (name: string) => html.match(new RegExp(`${name}: "([^"]+)"`))?.[1] ?? ''
+  const block = html.match(/window\.__moon_initcallback\s*=\s*function[\s\S]*?<\/script>/)?.[0]
+  if (!block) return fallback
+
+  const field = (name: string) => block.match(new RegExp(`${name}:\\s*"([^"]*)"`))?.[1] ?? ''
   const biz = field('biz')
   const mid = field('mid')
+  const idx = field('idx')
+  const sn = field('sn')
 
-  return biz && mid
-    ? `http://mp.weixin.qq.com/s?__biz=${biz}&mid=${mid}&idx=${field('idx')}&sn=${field('sn')}`
+  return biz && mid && idx && sn
+    ? `https://mp.weixin.qq.com/s?__biz=${biz}&mid=${mid}&idx=${idx}&sn=${sn}`
     : fallback
 }
