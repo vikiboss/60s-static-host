@@ -59,6 +59,12 @@ export async function parsePostViaLLM(link: string): Promise<ParsedArticle> {
     .then((r) => r.text())
     .catch(() => fetch(link).then((r) => r.text()))
 
+  if (html.includes('wappoc_appmsgcaptcha') || html.includes('环境异常')) {
+    throw new Error(
+      '该链接被微信环境验证拦截，请改用永久链接（如 https://mp.weixin.qq.com/s/xxxx）',
+    )
+  }
+
   const mainHtml = load(html)('#page-content').html()
   if (!mainHtml) throw new Error('未找到文章正文 #page-content')
 
